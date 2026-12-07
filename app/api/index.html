@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEBI Circular Assistant</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  .sub { color: #666; font-size: .9rem; margin-bottom: 1.2rem; }
+  .row { display: flex; gap: .5rem; }
+  input { flex: 1; padding: .7rem; font-size: 1rem; border: 1px solid #bbb; border-radius: 8px; }
+  button { padding: .7rem 1.2rem; font-size: 1rem; border: 0; border-radius: 8px; background: #1a56db; color: #fff; cursor: pointer; }
+  button:disabled { background: #8aa; cursor: wait; }
+  .card { border: 1px solid #ddd; border-radius: 10px; padding: 1rem; margin-top: 1rem; }
+  .q { font-weight: 600; margin-bottom: .5rem; }
+  .a { white-space: pre-wrap; line-height: 1.5; }
+  .src { font-size: .9rem; margin-top: .8rem; }
+  .src a { color: #1a56db; }
+  .err { color: #b00020; }
+  .note { color: #777; font-size: .8rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+  <h1>SEBI Circular Assistant</h1>
+  <div class="sub">Ask questions about ~200 recent SEBI circulars. Answers come with sources.</div>
+  <div class="row">
+    <input id="q" placeholder="e.g. Can mutual funds borrow money?" autofocus>
+    <button id="go">Ask</button>
+  </div>
+  <div id="out"></div>
+  <div class="note">Not legal or financial advice. Always verify against the original circular.</div>
+
+<script>
+const qEl = document.getElementById("q");
+const btn = document.getElementById("go");
+const out = document.getElementById("out");
+
+async function ask() {
+  const q = qEl.value.trim();
+  if (!q) return;
+  btn.disabled = true; btn.textContent = "Thinking...";
+  const card = document.createElement("div");
+  card.className = "card";
+  const qDiv = document.createElement("div"); qDiv.className = "q"; qDiv.textContent = q;
+  const aDiv = document.createElement("div"); aDiv.className = "a"; aDiv.textContent = "...";
+  card.append(qDiv, aDiv);
+  out.prepend(card);
+  try {
+    const r = await fetch("/ask", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q}) });
+    const data = await r.json();
+    if (!r.ok) { aDiv.className = "a err"; aDiv.textContent = data.error || "Something went wrong."; }
+    else {
+      aDiv.textContent = data.answer;
+      if (data.sources.length) {
+        const s = document.createElement("div"); s.className = "src";
+        s.append("Sources: ");
+        data.sources.forEach((x, i) => {
+          const a = document.createElement("a");
+          a.href = x.url; a.target = "_blank"; a.rel = "noopener";
+          a.textContent = `${x.title} (${x.date}, p.${x.page})`;
+          s.append(a);
+          if (i < data.sources.length - 1) s.append(" | ");
+        });
+        card.append(s);
+      }
+    }
+  } catch (e) { aDiv.className = "a err"; aDiv.textContent = "Network error."; }
+  btn.disabled = false; btn.textContent = "Ask"; qEl.value = "";
+}
+btn.onclick = ask;
+qEl.addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+</script>
+</body>
+</html>

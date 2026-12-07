@@ -1,5 +1,6 @@
 import argparse
 import os
+import re
 
 from dotenv import load_dotenv
 from google import genai
@@ -62,7 +63,16 @@ if __name__ == "__main__":
         except Exception as e:
             print("LLM call failed:", str(e)[:400])
             raise SystemExit(1)
+
         print("\n" + text.strip() + "\n")
-        print("Sources:")
-        for i, h in enumerate(hits, start=1):
-            print(f"[{i}] {h['title']} ({h['date']}, page {h['page']})\n    {h['page_url']}")
+
+        cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(hits)})
+        seen = set()
+        if cited:
+            print("Sources:")
+        for n in cited:
+            h = hits[n - 1]
+            if h["circular_id"] in seen:
+                continue
+            seen.add(h["circular_id"])
+            print(f"- {h['title']} ({h['date']}, page {h['page']})\n  {h['page_url']}")

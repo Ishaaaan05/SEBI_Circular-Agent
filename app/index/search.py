@@ -5,11 +5,21 @@ from fastembed import TextEmbedding
 
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 
+_model = None
+_collection = None
+
+
+def _load():
+    global _model, _collection
+    if _model is None:
+        _model = TextEmbedding(MODEL_NAME)
+        _collection = chromadb.PersistentClient(path="data/chroma").get_collection("circulars")
+    return _model, _collection
+
 
 def search(query, k=5):
-    model = TextEmbedding(MODEL_NAME)
+    model, col = _load()
     q_emb = next(iter(model.query_embed(query))).tolist()
-    col = chromadb.PersistentClient(path="data/chroma").get_collection("circulars")
     res = col.query(query_embeddings=[q_emb], n_results=k)
     hits = []
     for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
