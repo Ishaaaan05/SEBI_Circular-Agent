@@ -1,0 +1,25 @@
+import sys
+
+import chromadb
+from fastembed import TextEmbedding
+
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
+
+
+def search(query, k=5):
+    model = TextEmbedding(MODEL_NAME)
+    q_emb = next(iter(model.query_embed(query))).tolist()
+    col = chromadb.PersistentClient(path="data/chroma").get_collection("circulars")
+    res = col.query(query_embeddings=[q_emb], n_results=k)
+    hits = []
+    for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
+        hits.append({"text": doc, "distance": dist, **meta})
+    return hits
+
+
+if __name__ == "__main__":
+    q = " ".join(sys.argv[1:]) or "KYC review periodicity for FPIs"
+    for i, h in enumerate(search(q), start=1):
+        print(f"\n#{i}  {h['title']}  ({h['date']}, page {h['page']})  dist={h['distance']:.3f}")
+        print(f"   {h['page_url']}")
+        print(f"   {h['text'][:250]}...")
