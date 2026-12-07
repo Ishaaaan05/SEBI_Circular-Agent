@@ -1,0 +1,68 @@
+import argparse
+import os
+
+from dotenv import load_dotenv
+from google import genai
+
+from app.index.search import search
+
+load_dotenv()
+
+MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+
+PROMPT = """You are an assistant answering questions about SEBI circulars.
+Answer ONLY from the numbered sources below. Cite sources inline like [1] or [2][3].
+If the sources do not contain the answer, say exactly: "I could not find this in the indexed circulars."
+Be concise. This is not legal or financial advice.
+
+SOURCES:
+{sources}
+
+QUESTION: {question}
+
+ANSWER:"""
+
+
+def build_sources(hits):
+    return "\n\n".join(
+        f"[{i}] {h['title']} ({h['date']}, page {h['page']})\n{h['text']}"
+        for i, h in enumerate(hits, start=1)
+    )
+
+
+def answer(question, k=6):
+    hits = search(question, k=k)
+    client = genai.Client()  # GEMINI_API_KEY .env se aata hai
+    resp = client.models.generate_content(
+        model=MODEL,
+        contents=PROMPT.format(sources=build_sources(hits), question=question),
+    )
+    return resp.text, hits
+
+
+def list_models():
+    client = genai.Client()
+    for m in client.models.list():
+        if "generateContent" in (getattr(m, "supported_actions", None) or []):
+            print(m.name)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("question", nargs="*")
+    ap.add_argument("--list-models", action="store_true")
+    args = ap.parse_args()
+
+    if args.list_models:
+        list_models()
+    else:
+        q = " ".join(args.question) or "Can mutual funds borrow money?"
+        try:
+            text, hits = answer(q)
+        except Exception as e:
+            print("LLM call failed:", str(e)[:400])
+            raise SystemExit(1)
+        print("\n" + text.strip() + "\n")
+        print("Sources:")
+        for i, h in enumerate(hits, start=1):
+            print(f"[{i}] {h['title']} ({h['date']}, page {h['page']})\n    {h['page_url']}")
