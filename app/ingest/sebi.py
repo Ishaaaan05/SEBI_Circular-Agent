@@ -1,5 +1,6 @@
 import argparse
 import json
+import requests
 import re
 import time
 from datetime import datetime
@@ -17,14 +18,19 @@ META_FILE = Path("data/metadata.jsonl")
 DELAY = 2  # seconds between requests, be polite to the site
 
 
+SESSION = requests.Session()
+SESSION.headers.update(HEADERS)
+AJAX_URL = "https://www.sebi.gov.in/sebiweb/ajax/home/getnewslistinfo.jsp"
+
+
 def get(url):
-    r = requests.get(url, headers=HEADERS, timeout=60)
+    r = SESSION.get(url, timeout=60)
     r.raise_for_status()
     return r
 
 
-def get_listing_links():
-    soup = BeautifulSoup(get(LISTING_URL).text, "html.parser")
+def extract_circular_links(html):
+    soup = BeautifulSoup(html, "html.parser")
     links = []
     for a in soup.find_all("a", href=True):
         if "/legal/circulars/" in a["href"]:
@@ -33,6 +39,28 @@ def get_listing_links():
                 links.append(full)
     return links
 
+
+def get_listing_links(pages=1):
+    """Page 1 normal GET se, aage ke pages POST (nextValue = page_index) se."""
+    all_links = extract_circular_links(get(LISTING_URL).text)  # page 1 (cookies bhi set hote hain)
+    for p in range(1, pages):
+        time.sleep(DELAY)
+        data = {
+            "nextValue": str(p), "next": "n", "search": "", "fromDate": "", "toDate": "",
+            "fromYear": "", "toYear": "", "deptId": "-1", "sid": "1", "ssid": "7",
+            "smid": "0", "ssidhidden": "7", "intmid": "-1", "sText": "Legal",
+            "ssText": "Circulars", "smText": "", "doDirect": "-1",
+        }
+        r = SESSION.post(AJAX_URL, data=data, timeout=60,
+                         headers={"Referer": LISTING_URL, "X-Requested-With": "XMLHttpRequest"})
+        links = [l for l in extract_circular_links(r.text) if l not in all_links]
+        if not links:
+            print(f"[warn] page {p + 1}: no circular links found (status {r.status_code}).")
+            print("Response starts with:", r.text[:300].replace("\n", " "))
+            break
+        all_links.extend(links)
+        print(f"[listing] page {p + 1}: +{len(links)} links")
+    return all_links
 
 def circular_id(url):
     m = re.search(r"_(\d+)\.html", url)
@@ -71,10 +99,10 @@ def load_done_ids():
         return {json.loads(line)["id"] for line in f if line.strip()}
 
 
-def main(limit):
+def main(limit, pages):
     PDF_DIR.mkdir(parents=True, exist_ok=True)
     done = load_done_ids()
-    links = get_listing_links()
+    links = get_listing_links(pages)
     print(f"Found {len(links)} circulars on listing, processing up to {limit}")
 
     saved = 0
@@ -125,5 +153,6 @@ def main(limit):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=20)
+    ap.add_argument("--pages", type=int, default=1)
     args = ap.parse_args()
-    main(args.limit)
+    main(args.limit, args.pages)
