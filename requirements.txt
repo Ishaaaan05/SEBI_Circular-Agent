@@ -7,3 +7,5 @@ chromadb
 google-genai
 rank-bm25
 langgraph
+fastapi
+uvicorn
