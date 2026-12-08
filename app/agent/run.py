@@ -21,7 +21,7 @@ def process(records):
         print("Processing", rec["id"], rec["title"][:60])
         state = graph.invoke({"record": rec, "text": load_text(rec)})
         parts.append(state["digest"])
-        time.sleep(5)  # free-tier quota ke liye
+        time.sleep(10)  # free-tier quota ke liye
     return "\n\n---\n\n".join(parts)
 
 
@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--demo", type=int, default=0, help="process N newest already-indexed circulars")
     ap.add_argument("--new", action="store_true", help="download + index new circulars, then process them")
     ap.add_argument("--limit", type=int, default=10)
+    ap.add_argument("--email", action="store_true", help="email the digest")
     args = ap.parse_args()
 
     if args.new:
@@ -54,6 +55,12 @@ def main():
     path = OUT / f"{date.today()}.md"
     path.write_text(digest, encoding="utf-8")
     print("\n" + digest + f"\n\nSaved to {path}")
+
+    if args.email:
+        from app.notify.email import send_email
+
+        send_email(f"SEBI circular digest: {len(records)} new ({date.today()})", digest)
+        print("Email sent.")
 
 
 if __name__ == "__main__":
