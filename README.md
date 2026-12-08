@@ -1,6 +1,3 @@
-# circular-agent
-
-
 # SEBI Circular Assistant
 
 A question-answering tool over ~200 recent SEBI circulars. Ask a question in plain English
