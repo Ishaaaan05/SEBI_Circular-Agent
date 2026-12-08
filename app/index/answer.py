@@ -4,8 +4,8 @@ import re
 
 from dotenv import load_dotenv
 from google import genai
-
-from app.index.search import search
+from app.index.rerank import search_rerank
+# from app.index.search import search
 
 load_dotenv()
 
@@ -32,7 +32,7 @@ def build_sources(hits):
 
 
 def answer(question, k=6):
-    hits = search(question, k=k)
+    hits = search_rerank(question, k=k)
     client = genai.Client()  # GEMINI_API_KEY .env se aata hai
     resp = client.models.generate_content(
         model=MODEL,
