@@ -1,0 +1,49 @@
+name: daily-digest
+
+on:
+  schedule:
+    - cron: "30 2 * * *"   # roz 08:00 IST
+  workflow_dispatch:        # haath se bhi chala sakte ho
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: gemini-3.5-flash-lite
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+      ALERT_TO: ${{ secrets.ALERT_TO }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore data cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/raw
+            data/chroma
+            data/metadata.jsonl
+            .fastembed
+          key: circular-data-${{ github.run_id }}
+          restore-keys: circular-data-
+
+      - name: Bootstrap index (only if cache is empty)
+        run: |
+          if [ ! -d data/chroma ]; then
+            rm -f data/metadata.jsonl
+            python app/ingest/sebi.py --pages 8 --limit 200
+            python -m app.index.build_index
+          fi
+
+      - name: Check new circulars and email digest
+        run: python -m app.agent.run --new --limit 10 --email
