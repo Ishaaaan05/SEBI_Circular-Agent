@@ -1,5 +1,5 @@
 # SEBI Circular Assistant
-
+![SEBI Circular Assistant UI](docs/ui.png)
 A question-answering tool over ~200 recent SEBI circulars. Ask a question in plain English
 and get a short answer with citations (circular title, date, page, link). If the circulars do
 not contain the answer, it says so instead of guessing.
