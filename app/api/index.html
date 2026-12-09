@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!-- <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -70,6 +70,462 @@ async function ask() {
 }
 btn.onclick = ask;
 qEl.addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+</script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEBI Circular Assistant</title>
+<style>
+  :root {
+    --primary: #1a56db;
+    --primary-hover: #1e429f;
+    --bg: #f8fafc;
+    --card-bg: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 2rem 1rem 5rem;
+    line-height: 1.6;
+  }
+
+  .container { max-width: 780px; margin: 0 auto; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 1.8rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 .4rem; color: #0f172a; }
+  .sub { color: var(--muted); font-size: .95rem; }
+
+  /* Search Box */
+  .search-box {
+    display: flex;
+    gap: .5rem;
+    background: var(--card-bg);
+    padding: .5rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    border: 1px solid var(--border);
+  }
+  .search-box input {
+    flex: 1;
+    border: none;
+    padding: .75rem 1rem;
+    font-size: 1rem;
+    outline: none;
+    background: transparent;
+  }
+  .search-box button {
+    padding: .75rem 1.4rem;
+    font-size: .95rem;
+    font-weight: 600;
+    border: 0;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .search-box button:hover:not(:disabled) { background: var(--primary-hover); }
+  .search-box button:active:not(:disabled) { transform: scale(0.98); }
+  .search-box button:disabled { background: #94a3b8; cursor: wait; }
+
+  /* Suggested Chips */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .9rem;
+    justify-content: center;
+  }
+  .chip {
+    background: #eff6ff;
+    color: var(--primary);
+    border: 1px solid #bfdbfe;
+    padding: .35rem .8rem;
+    border-radius: 999px;
+    font-size: .82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .chip:hover { background: #dbeafe; }
+
+  /* Toolbar */
+  .toolbar {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1.5rem;
+    font-size: .85rem;
+    color: var(--muted);
+  }
+  .clear-btn {
+    background: none;
+    border: none;
+    color: #dc2626;
+    cursor: pointer;
+    font-size: .85rem;
+    text-decoration: underline;
+  }
+
+  /* Answer Cards */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-top: 1rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: .75rem;
+    padding-bottom: .6rem;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .q { font-weight: 600; font-size: 1.05rem; color: #1e293b; }
+  .copy-btn {
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .25rem .6rem;
+    font-size: .78rem;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .copy-btn:hover { background: #e2e8f0; color: var(--text); }
+
+  .a { white-space: pre-wrap; color: #334155; font-size: .96rem; }
+  .err { color: #dc2626; background: #fef2f2; padding: .6rem; border-radius: 6px; }
+
+  /* Sources Badges */
+  .src {
+    margin-top: 1rem;
+    padding-top: .75rem;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    align-items: center;
+    font-size: .82rem;
+    color: var(--muted);
+  }
+  .src a {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: var(--primary);
+    text-decoration: none;
+    padding: .2rem .55rem;
+    border-radius: 6px;
+    transition: background 0.15s;
+  }
+  .src a:hover { background: #eff6ff; border-color: var(--primary); }
+
+  /* Loading Dots */
+  .dots::after {
+    content: 'Searching circulars...';
+    animation: dots 1.4s infinite;
+    color: var(--muted);
+    font-style: italic;
+  }
+  @keyframes dots {
+    0% { content: 'Searching circulars.'; }
+    33% { content: 'Searching circulars..'; }
+    66% { content: 'Searching circulars...'; }
+  }
+
+  .note { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 2.5rem; }
+
+  /* --- Floating Help Widget (Bottom Right) --- */
+  .help-fab {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    font-size: 1.4rem;
+    font-weight: bold;
+    box-shadow: 0 6px 16px rgba(26, 86, 219, 0.35);
+    cursor: pointer;
+    z-index: 1000;
+    transition: transform 0.2s;
+  }
+  .help-fab:hover { transform: scale(1.07); background: var(--primary-hover); }
+
+  .help-box {
+    position: fixed;
+    bottom: 85px;
+    right: 22px;
+    width: 320px;
+    max-width: calc(100vw - 44px);
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.15);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 1000;
+    animation: fadeIn 0.2s ease;
+  }
+  .help-box.open { display: flex; }
+  .help-header {
+    background: var(--primary);
+    color: #fff;
+    padding: .85rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+    font-size: .95rem;
+  }
+  .help-close {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+  .help-body {
+    padding: 1rem;
+    max-height: 300px;
+    overflow-y: auto;
+    font-size: .88rem;
+    background: #f8fafc;
+  }
+  .bot-msg {
+    background: #fff;
+    border: 1px solid var(--border);
+    padding: .65rem .85rem;
+    border-radius: 10px 10px 10px 2px;
+    margin-bottom: .75rem;
+    color: #334155;
+  }
+  .help-options { display: flex; flex-direction: column; gap: .4rem; }
+  .help-opt-btn {
+    text-align: left;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: var(--primary);
+    padding: .5rem .75rem;
+    border-radius: 8px;
+    font-size: .83rem;
+    cursor: pointer;
+  }
+  .help-opt-btn:hover:not(:disabled) { background: #dbeafe; }
+  .help-opt-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>SEBI Circular Assistant</h1>
+      <div class="sub">Ask questions about ~200 recent SEBI circulars. Answers include page citations.</div>
+  </header>
+
+  <div class="search-box">
+    <input id="q" placeholder="Ask anything about SEBI regulations..." autofocus>
+    <button id="go">Ask</button>
+  </div>
+
+  <!-- Quick Suggestion Chips -->
+  <div class="chips">
+    <span class="chip" onclick="useSample('How often do FPIs have to do KYC review?')">FPI KYC review</span>
+    <span class="chip" onclick="useSample('What is the closing auction session in the equity cash market?')">Closing auction session</span>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <span id="count">0 answers</span>
+    <button class="clear-btn" onclick="clearAll()">Clear history</button>
+  </div>
+
+  <div id="out"></div>
+
+  <div class="note">Not legal or financial advice. Always verify against the original SEBI circular.</div>
+</div>
+
+<!-- Floating Help Widget -->
+<button class="help-fab" id="helpToggle" title="Need Help?">?</button>
+
+<div class="help-box" id="helpBox">
+  <div class="help-header">
+    <span>Help & Guide</span>
+    <button class="help-close" id="helpClose">×</button>
+  </div>
+  <div class="help-body" id="helpBody">
+    <div class="bot-msg">
+      Hi! 👋 How can I help you? Pick a topic below:
+    </div>
+    <div class="help-options">
+      <button class="help-opt-btn" onclick="showHelpAnswer('how', this)">How does this website work?</button>
+      <button class="help-opt-btn" onclick="showHelpAnswer('tips', this)">Best tips to ask questions</button>
+      <button class="help-opt-btn" onclick="showHelpAnswer('sources', this)">Where do the answers come from?</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const qEl = document.getElementById("q");
+const btn = document.getElementById("go");
+const out = document.getElementById("out");
+const toolbar = document.getElementById("toolbar");
+const countEl = document.getElementById("count");
+
+function updateToolbar() {
+  const total = out.children.length;
+  toolbar.style.display = total > 0 ? "flex" : "none";
+  countEl.textContent = `${total} ${total === 1 ? 'answer' : 'answers'}`;
+}
+
+function useSample(text) {
+  qEl.value = text;
+  ask();
+}
+
+function clearAll() {
+  out.innerHTML = "";
+  updateToolbar();
+}
+
+async function ask() {
+  const q = qEl.value.trim();
+  if (!q) return;
+  btn.disabled = true;
+  btn.textContent = "Searching...";
+
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const header = document.createElement("div");
+  header.className = "card-header";
+
+  const qDiv = document.createElement("div");
+  qDiv.className = "q";
+  qDiv.textContent = q;
+
+  const copyBtn = document.createElement("button");
+  copyBtn.className = "copy-btn";
+  copyBtn.textContent = "Copy";
+  copyBtn.style.display = "none";
+
+  header.append(qDiv, copyBtn);
+
+  const aDiv = document.createElement("div");
+  aDiv.className = "a dots";
+
+  card.append(header, aDiv);
+  out.prepend(card);
+  updateToolbar();
+
+  try {
+    const r = await fetch("/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question: q})
+    });
+    const data = await r.json();
+    aDiv.classList.remove("dots");
+
+    if (!r.ok) {
+      aDiv.className = "a err";
+      aDiv.textContent = data.error || "Something went wrong.";
+    } else {
+      const clean = data.answer.replace(/\*\*/g, "").replace(/^(\s*)\* /gm, "$1- ");
+      aDiv.textContent = clean;
+      copyBtn.style.display = "inline-block";
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(data.answer);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => copyBtn.textContent = "Copy", 1500);
+      };
+
+      if (data.sources && data.sources.length) {
+        const s = document.createElement("div");
+        s.className = "src";
+        s.append("Sources: ");
+        data.sources.forEach(x => {
+          const a = document.createElement("a");
+          a.href = x.url;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = `${x.title} (${x.date}, p.${x.page})`;
+          s.append(a);
+        });
+        card.append(s);
+      }
+    }
+  } catch (e) {
+    aDiv.classList.remove("dots");
+    aDiv.className = "a err";
+    aDiv.textContent = "Network error: Unable to connect to the backend server (/ask).";
+  }
+
+  btn.disabled = false;
+  btn.textContent = "Ask";
+  qEl.value = "";
+}
+
+btn.onclick = ask;
+qEl.addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+
+/* --- Floating Help Chatbot Logic --- */
+const helpToggle = document.getElementById("helpToggle");
+const helpBox = document.getElementById("helpBox");
+const helpClose = document.getElementById("helpClose");
+const helpBody = document.getElementById("helpBody");
+const shownHelp = new Set();
+
+helpToggle.onclick = () => helpBox.classList.toggle("open");
+helpClose.onclick = () => helpBox.classList.remove("open");
+
+const helpReplies = {
+  how: "1️⃣ Type your question in the search bar or click a sample chip.<br>2️⃣ Our assistant searches ~200 recent SEBI circulars to find relevant rules.<br>3️⃣ Each answer includes source links with circular dates and page numbers.",
+  tips: "💡 Be specific! Instead of asking just 'rules', ask something like 'Mutual fund borrowing limit' or 'KYC norms for investors'.",
+  sources: "📄 Answers are generated from official SEBI circulars. Click any source badge below an answer to verify the original document."
+};
+
+function showHelpAnswer(type, btnEl) {
+  if (shownHelp.has(type)) return;
+  shownHelp.add(type);
+
+  if (btnEl) {
+    btnEl.disabled = true;
+  }
+
+  const msg = document.createElement("div");
+  msg.className = "bot-msg";
+  msg.innerHTML = helpReplies[type];
+  helpBody.insertBefore(msg, helpBody.querySelector(".help-options"));
+  helpBody.scrollTop = helpBody.scrollHeight;
+}
 </script>
 </body>
 </html>
