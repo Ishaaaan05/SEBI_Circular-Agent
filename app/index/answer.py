@@ -5,7 +5,6 @@ import re
 from dotenv import load_dotenv
 from google import genai
 from app.index.rerank import search_rerank
-# from app.index.search import search
 
 load_dotenv()
 
