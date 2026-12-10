@@ -137,9 +137,9 @@ def render(state):
         lines += [
             f"**Topic:** {ex['topic']}",
             f"**What changed:** {ex['summary']}",
-            f"**Applies to:** {ex.get('applies_to') or 'not stated'}",
-            f"**Effective date:** {ex.get('effective_date') or 'not found'}",
-            f"**Deadline:** {ex.get('deadline') or 'none found'}",
+            f"**Applies to:** {ex.get('applies_to') or 'not stated in the circular'}",
+            f"**Effective date:** {ex.get('effective_date') or 'not stated in the circular'}",
+            f"**Deadline:** {ex.get('deadline') or 'not stated in the circular'}",
         ]
         if state.get("related"):
             lines.append("**Related earlier circulars (checked by LLM from titles):**")

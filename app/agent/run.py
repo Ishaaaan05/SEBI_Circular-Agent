@@ -16,13 +16,12 @@ def read_meta():
 
 def process(records):
     graph = build_graph()
-    parts = []
+    states = []
     for rec in records:
         print("Processing", rec["id"], rec["title"][:60])
-        state = graph.invoke({"record": rec, "text": load_text(rec)})
-        parts.append(state["digest"])
+        states.append(graph.invoke({"record": rec, "text": load_text(rec)}))
         time.sleep(10)  # free-tier quota ke liye
-    return "\n\n---\n\n".join(parts)
+    return states
 
 
 def main():
@@ -50,16 +49,18 @@ def main():
         print("No new circulars.")
         return
 
-    digest = process(records)
+    states = process(records)
+    digest = "\n\n---\n\n".join(s["digest"] for s in states)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{date.today()}.md"
     path.write_text(digest, encoding="utf-8")
     print("\n" + digest + f"\n\nSaved to {path}")
 
     if args.email:
-        from app.notify.email import send_email
+        from app.notify.email import build_html, send_email
 
-        send_email(f"SEBI circular digest: {len(records)} new ({date.today()})", digest)
+        day = date.today()
+        send_email(f"SEBI digest: {len(records)} new circular(s) ({day})", digest, build_html(states, day))
         print("Email sent.")
 
 
