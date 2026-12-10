@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEBI Circular Assistant</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ccircle cx='28' cy='28' r='11' fill='none' stroke='white' stroke-width='5'/%3E%3Cline x1='36' y1='36' x2='47' y2='47' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root {
     --primary: #2563eb;
@@ -53,7 +54,6 @@
     line-height: 1.65;
     transition: background 0.3s ease, color 0.3s ease;
   }
-
 
   .topbar {
     width: 100%;
@@ -116,7 +116,11 @@
   }
   .sub { color: var(--muted); font-size: 1rem; max-width: 560px; margin: 0 auto; }
 
-  /* Search Box */
+  /* Search Anchor + Box */
+  .search-anchor {
+    position: relative;
+    z-index: 20;
+  }
   .search-wrapper {
     position: relative;
     background: var(--card-bg);
@@ -148,6 +152,7 @@
     color: var(--text);
     outline: none;
     background: transparent;
+    min-width: 0;
   }
   .search-wrapper input::placeholder { color: var(--muted); }
   .kbd-hint {
@@ -174,6 +179,57 @@
   .search-wrapper button:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
   .search-wrapper button:active:not(:disabled) { transform: scale(0.97); }
   .search-wrapper button:disabled { opacity: 0.6; cursor: wait; }
+
+  /* Autocomplete Dropdown */
+  .suggest-box {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    max-height: 320px;
+    overflow-y: auto;
+    background: var(--card-bg);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 16px 36px -10px rgba(15, 23, 42, 0.22);
+    backdrop-filter: blur(14px);
+    z-index: 40;
+    animation: slideUp 0.16s ease;
+  }
+  .suggest-box.open { display: block; }
+  .suggest-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    padding: .75rem 1rem;
+    font-size: .9rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+    transition: background 0.15s, color 0.15s;
+  }
+  .suggest-item:last-child { border-bottom: 0; }
+  .suggest-item:hover,
+  .suggest-item.active {
+    background: var(--badge-bg);
+    color: var(--primary);
+  }
+  .suggest-prefix {
+    color: var(--muted);
+    font-size: .82rem;
+    line-height: 1.4;
+    flex-shrink: 0;
+  }
+  .suggest-text {
+    white-space: normal;
+    word-break: break-word;
+  }
 
   /* Suggested Chips */
   .chips {
@@ -239,6 +295,10 @@
   @keyframes slideUp {
     from { opacity: 0; transform: translateY(14px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   .card-header {
     display: flex;
@@ -427,6 +487,106 @@
     cursor: default;
   }
 
+  /* --- Welcome Disclaimer Modal --- */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 2000;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal-card {
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 1.6rem 1.5rem 1.4rem;
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.28);
+    color: var(--text);
+    animation: slideUp 0.25s ease;
+  }
+  .modal-close {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-close:hover { color: var(--text); border-color: var(--primary); }
+
+  .modal-badge {
+    display: inline-block;
+    background: rgba(245, 158, 11, 0.14);
+    color: #d97706;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    font-size: .75rem;
+    font-weight: 600;
+    padding: .2rem .65rem;
+    border-radius: 999px;
+    margin-bottom: .6rem;
+  }
+  .modal-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0 0 .5rem;
+  }
+  .modal-desc {
+    font-size: .9rem;
+    color: var(--text-secondary);
+    margin: 0 0 1rem;
+    line-height: 1.55;
+  }
+  .modal-section-title {
+    font-size: .85rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: .45rem;
+  }
+  .modal-list {
+    margin: 0 0 1.35rem;
+    padding-left: 1.2rem;
+    font-size: .86rem;
+    color: var(--text-secondary);
+  }
+  .modal-list li { margin-bottom: .35rem; }
+
+  .modal-footer {
+    display: flex;
+    justify-content: center;
+  }
+  .modal-ok-btn {
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    color: #fff;
+    border: none;
+    padding: .65rem 2rem;
+    border-radius: 10px;
+    font-size: .95rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 12px var(--primary-glow);
+    transition: transform 0.15s, opacity 0.2s;
+  }
+  .modal-ok-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+
   @media (max-width: 600px) {
     .topbar { padding: 0.75rem 1rem; }
     h1 { font-size: 1.65rem; }
@@ -453,12 +613,15 @@
     <div class="sub">Instant regulatory answers backed by official SEBI circulars and page-level citations.</div>
   </header>
 
-  <!-- Search Box -->
-  <div class="search-wrapper">
-    <span class="search-icon">🔍</span>
-    <input id="q" placeholder="Ask anything about SEBI regulations..." autofocus>
-    <span class="kbd-hint">/</span>
-    <button id="go">Ask</button>
+  <!-- Search Box + Autocomplete Dropdown -->
+  <div class="search-anchor" id="searchAnchor">
+    <div class="search-wrapper">
+      <span class="search-icon">🔍</span>
+      <input id="q" placeholder="Ask a question or type keywords (e.g., FPI KYC)..." autocomplete="off">
+      <span class="kbd-hint">/</span>
+      <button id="go">Ask</button>
+    </div>
+    <div class="suggest-box" id="suggestBox" role="listbox" aria-label="Suggested questions"></div>
   </div>
 
   <!-- Quick Suggestion Chips -->
@@ -503,12 +666,36 @@
   </div>
 </div>
 
+<!-- Welcome Disclaimer Modal -->
+<div class="modal-backdrop" id="welcomeModal">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeWelcome()" title="Close">×</button>
+    <span class="modal-badge">⚠️ AI Research Tool</span>
+    <h2 class="modal-title">Welcome to SEBI Circular Assistant</h2>
+    <p class="modal-desc">
+      This is <strong>not</strong> the official SEBI website. Answers are generated by AI from 200+ recent SEBI circulars and may vary—always verify against the original circular.
+    </p>
+    <div class="modal-section-title">How this website works:</div>
+    <ul class="modal-list">
+      <li><strong>Ask full questions:</strong> Type a complete sentence or pick a suggestion for accurate results.</li>
+      <li><strong>AI circular search:</strong> The assistant scans indexed SEBI circulars to extract relevant rules and timelines.</li>
+      <li><strong>Verify sources:</strong> Click the circular badges below each answer to open the official PDF with page numbers.</li>
+    </ul>
+    <div class="modal-footer">
+      <button class="modal-ok-btn" onclick="closeWelcome()">Okay, Got It</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const qEl = document.getElementById("q");
 const btn = document.getElementById("go");
 const out = document.getElementById("out");
 const toolbar = document.getElementById("toolbar");
 const countEl = document.getElementById("count");
+const welcomeModal = document.getElementById("welcomeModal");
+const suggestBox = document.getElementById("suggestBox");
+const searchAnchor = document.getElementById("searchAnchor");
 
 /* --- Theme Switcher --- */
 const themeToggle = document.getElementById("themeToggle");
@@ -525,7 +712,7 @@ themeToggle.onclick = () => {
 
 /* --- Press '/' to focus search --- */
 document.addEventListener("keydown", e => {
-  if (e.key === "/" && document.activeElement !== qEl) {
+  if (e.key === "/" && document.activeElement !== qEl && !welcomeModal.classList.contains("open")) {
     e.preventDefault();
     qEl.focus();
   }
@@ -538,6 +725,7 @@ function updateToolbar() {
 }
 
 function useSample(text) {
+  closeSuggestions();
   qEl.value = text;
   ask();
 }
@@ -546,6 +734,103 @@ function clearAll() {
   out.innerHTML = "";
   updateToolbar();
 }
+
+/* --- Live Autocomplete (/suggest) --- */
+let suggestTimer = null;
+let suggestItems = [];
+let activeSuggestIdx = -1;
+
+function closeSuggestions() {
+  suggestBox.classList.remove("open");
+  suggestBox.innerHTML = "";
+  suggestItems = [];
+  activeSuggestIdx = -1;
+}
+
+function highlightSuggestion(idx) {
+  const rows = suggestBox.querySelectorAll(".suggest-item");
+  rows.forEach((row, i) => {
+    row.classList.toggle("active", i === idx);
+  });
+  activeSuggestIdx = idx;
+}
+
+function renderSuggestions(items) {
+  suggestItems = Array.isArray(items) ? items : [];
+  activeSuggestIdx = -1;
+  if (!suggestItems.length) {
+    closeSuggestions();
+    return;
+  }
+
+  suggestBox.innerHTML = "";
+  suggestItems.forEach((text, idx) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "suggest-item";
+    row.setAttribute("role", "option");
+
+    const prefix = document.createElement("span");
+    prefix.className = "suggest-prefix";
+    prefix.textContent = "↳";
+
+    const label = document.createElement("span");
+    label.className = "suggest-text";
+    label.textContent = text;
+
+    row.append(prefix, label);
+    row.addEventListener("mouseenter", () => highlightSuggestion(idx));
+    row.addEventListener("mousedown", e => {
+      e.preventDefault();
+      qEl.value = text;
+      closeSuggestions();
+      ask();
+    });
+    suggestBox.appendChild(row);
+  });
+
+  suggestBox.classList.add("open");
+}
+
+async function fetchSuggestions(queryText) {
+  try {
+    const res = await fetch(`/suggest?q=${encodeURIComponent(queryText)}&limit=5`);
+    if (!res.ok) {
+      closeSuggestions();
+      return;
+    }
+    const data = await res.json();
+    if (document.activeElement !== qEl) {
+      closeSuggestions();
+      return;
+    }
+    renderSuggestions(data.suggestions || []);
+  } catch {
+    closeSuggestions();
+  }
+}
+
+function scheduleSuggestions() {
+  clearTimeout(suggestTimer);
+  const val = qEl.value.trim();
+  suggestTimer = setTimeout(() => fetchSuggestions(val), 250);
+}
+
+qEl.addEventListener("input", scheduleSuggestions);
+
+qEl.addEventListener("click", () => {
+  if (suggestBox.classList.contains("open")) return;
+  clearTimeout(suggestTimer);
+  fetchSuggestions(qEl.value.trim());
+});
+
+document.addEventListener("click", e => {
+  if (!searchAnchor.contains(e.target)) {
+    closeSuggestions();
+  }
+});
+
+closeSuggestions();
 
 /* --- Safe Rich Formatter for Answer Text --- */
 function formatAnswer(rawText) {
@@ -577,6 +862,8 @@ function formatAnswer(rawText) {
 async function ask() {
   const q = qEl.value.trim();
   if (!q) return;
+  clearTimeout(suggestTimer);
+  closeSuggestions();
   btn.disabled = true;
   btn.textContent = "Searching...";
 
@@ -655,7 +942,29 @@ async function ask() {
 }
 
 btn.onclick = ask;
-qEl.addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+qEl.addEventListener("keydown", e => {
+  if (suggestBox.classList.contains("open") && suggestItems.length) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const next = (activeSuggestIdx + 1) % suggestItems.length;
+      highlightSuggestion(next);
+      qEl.value = suggestItems[next];
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prev = activeSuggestIdx <= 0 ? suggestItems.length - 1 : activeSuggestIdx - 1;
+      highlightSuggestion(prev);
+      qEl.value = suggestItems[prev];
+      return;
+    }
+    if (e.key === "Escape") {
+      closeSuggestions();
+      return;
+    }
+  }
+  if (e.key === "Enter") ask();
+});
 
 /* --- Floating Help Chatbot Logic --- */
 const helpToggle = document.getElementById("helpToggle");
@@ -668,8 +977,8 @@ helpToggle.onclick = () => helpBox.classList.toggle("open");
 helpClose.onclick = () => helpBox.classList.remove("open");
 
 const helpReplies = {
-  how: "1️⃣ Type your question in the search bar or click a sample chip.<br>2️⃣ Our assistant searches ~200 recent SEBI circulars to find relevant rules.<br>3️⃣ Each answer includes source links with circular dates and page numbers.",
-  tips: "💡 Be specific! Instead of asking just 'rules', ask something like 'FPI KYC review' or 'Closing auction session'.",
+  how: "1️⃣ Type a full question or pick a suggestion from the dropdown.<br>2️⃣ Our assistant searches 200+ recent SEBI circulars to find relevant rules.<br>3️⃣ Each answer includes source links with circular dates and page numbers.",
+  tips: "💡 Mention both the entity (e.g., FPI, mutual fund, broker) and the rule or timeline you want to check.",
   sources: "📄 Answers are generated from official SEBI circulars. Click any source badge below an answer to verify the original document."
 };
 
@@ -691,6 +1000,20 @@ function resetHelp() {
   msgs.forEach((m, idx) => { if (idx > 0) m.remove(); });
   helpBody.querySelectorAll(".help-opt-btn").forEach(b => b.disabled = false);
 }
+
+/* --- Welcome Modal Logic --- */
+function closeWelcome() {
+  welcomeModal.classList.remove("open");
+  sessionStorage.setItem("sebi_welcome_seen", "1");
+}
+
+if (!sessionStorage.getItem("sebi_welcome_seen")) {
+  welcomeModal.classList.add("open");
+}
+
+welcomeModal.addEventListener("click", e => {
+  if (e.target === welcomeModal) closeWelcome();
+});
 </script>
 </body>
 </html>
