@@ -699,12 +699,20 @@ const searchAnchor = document.getElementById("searchAnchor");
 
 /* --- Theme Switcher --- */
 const themeToggle = document.getElementById("themeToggle");
+function store(kind, key, value) {            // localStorage / sessionStorage can throw in private modes
+  try {
+    const st = kind === "local" ? localStorage : sessionStorage;
+    if (value === undefined) return st.getItem(key);
+    st.setItem(key, value);
+  } catch { return null; }
+}
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   themeToggle.textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
-  localStorage.setItem("sebi_theme", theme);
+  store("local", "sebi_theme", theme);
 }
-applyTheme(localStorage.getItem("sebi_theme") || "light");
+const prefersDark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+applyTheme(store("local", "sebi_theme") || (prefersDark ? "dark" : "light"));
 themeToggle.onclick = () => {
   const current = document.documentElement.getAttribute("data-theme");
   applyTheme(current === "dark" ? "light" : "dark");
@@ -737,6 +745,7 @@ function clearAll() {
 
 /* --- Live Autocomplete (/suggest) --- */
 let suggestTimer = null;
+let suggestSeq = 0;
 let suggestItems = [];
 let activeSuggestIdx = -1;
 
@@ -793,20 +802,18 @@ function renderSuggestions(items) {
 }
 
 async function fetchSuggestions(queryText) {
+  const mySeq = ++suggestSeq;
   try {
     const res = await fetch(`/suggest?q=${encodeURIComponent(queryText)}&limit=5`);
-    if (!res.ok) {
-      closeSuggestions();
-      return;
-    }
-    const data = await res.json();
-    if (document.activeElement !== qEl) {
+    const data = res.ok ? await res.json() : null;
+    if (mySeq !== suggestSeq) return;            // stale: a newer request or ask() happened meanwhile
+    if (!data || document.activeElement !== qEl) {
       closeSuggestions();
       return;
     }
     renderSuggestions(data.suggestions || []);
   } catch {
-    closeSuggestions();
+    if (mySeq === suggestSeq) closeSuggestions();
   }
 }
 
@@ -833,11 +840,22 @@ document.addEventListener("click", e => {
 closeSuggestions();
 
 /* --- Safe Rich Formatter for Answer Text --- */
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s;                              // the browser does the escaping
+  return d.innerHTML;
+}
+
+function showError(box, msg) {
+  box.innerHTML = "";
+  const e = document.createElement("div");
+  e.className = "err";
+  e.textContent = msg;                            // text only, never HTML
+  box.appendChild(e);
+}
+
 function formatAnswer(rawText) {
-  const escaped = rawText
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">");
+  const escaped = escapeHtml(rawText);
 
   const lines = escaped.split("\n");
   let html = "";
@@ -861,9 +879,11 @@ function formatAnswer(rawText) {
 
 async function ask() {
   const q = qEl.value.trim();
-  if (!q) return;
+  if (!q || btn.disabled) return;                 // ignore empty input and double submits
+  suggestSeq++;                                   // any /suggest response still in flight is now stale
   clearTimeout(suggestTimer);
   closeSuggestions();
+  qEl.value = "";                                 // clear now, so text typed while waiting is not wiped later
   btn.disabled = true;
   btn.textContent = "Searching...";
 
@@ -904,15 +924,16 @@ async function ask() {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({question: q})
     });
-    const data = await r.json();
+    let data = null;
+    try { data = await r.json(); } catch { /* not JSON */ }
 
-    if (!r.ok) {
-      aDiv.innerHTML = `<div class="err">${data.error || "Something went wrong."}</div>`;
+    if (!r.ok || !data) {
+      showError(aDiv, (data && data.error) || `Server error (${r.status}). Please try again.`);
     } else {
       aDiv.innerHTML = formatAnswer(data.answer);
       copyBtn.style.display = "inline-block";
       copyBtn.onclick = () => {
-        navigator.clipboard.writeText(data.answer);
+        navigator.clipboard.writeText(data.answer).catch(() => {});
         copyBtn.textContent = "✅ Copied";
         setTimeout(() => copyBtn.textContent = "📋 Copy", 1500);
       };
@@ -922,6 +943,7 @@ async function ask() {
         s.className = "src";
         s.append("Sources: ");
         data.sources.forEach(x => {
+          if (!/^https?:\/\//.test(x.url || "")) return;   // only real web links
           const a = document.createElement("a");
           a.href = x.url;
           a.target = "_blank";
@@ -933,12 +955,11 @@ async function ask() {
       }
     }
   } catch (e) {
-    aDiv.innerHTML = `<div class="err">Network error: Unable to connect to the backend server (/ask).</div>`;
+    showError(aDiv, "Network error: unable to connect to the backend server (/ask).");
   }
 
   btn.disabled = false;
   btn.textContent = "Ask";
-  qEl.value = "";
 }
 
 btn.onclick = ask;
@@ -977,9 +998,9 @@ helpToggle.onclick = () => helpBox.classList.toggle("open");
 helpClose.onclick = () => helpBox.classList.remove("open");
 
 const helpReplies = {
-  how: "1️⃣ Type a full question or pick a suggestion from the dropdown.<br>2️⃣ Our assistant searches 200+ recent SEBI circulars to find relevant rules.<br>3️⃣ Each answer includes source links with circular dates and page numbers.",
+  how: "1️⃣ Type a full question or pick a suggestion from the dropdown.<br>2️⃣ Our assistant searches ~200 recent SEBI circulars to find relevant rules.<br>3️⃣ Each answer includes source links with circular dates and page numbers.",
   tips: "💡 Mention both the entity (e.g., FPI, mutual fund, broker) and the rule or timeline you want to check.",
-  sources: "📄 Answers are generated from official SEBI circulars. Click any source badge below an answer to verify the original document."
+  sources: "📄 Answers are generated from official SEBI circulars. Click any source badge below an answer to open the circular on sebi.gov.in and verify it."
 };
 
 function showHelpAnswer(type, btnEl) {
@@ -1004,15 +1025,18 @@ function resetHelp() {
 /* --- Welcome Modal Logic --- */
 function closeWelcome() {
   welcomeModal.classList.remove("open");
-  sessionStorage.setItem("sebi_welcome_seen", "1");
+  store("session", "sebi_welcome_seen", "1");
 }
 
-if (!sessionStorage.getItem("sebi_welcome_seen")) {
+if (!store("session", "sebi_welcome_seen")) {
   welcomeModal.classList.add("open");
 }
 
 welcomeModal.addEventListener("click", e => {
   if (e.target === welcomeModal) closeWelcome();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && welcomeModal.classList.contains("open")) closeWelcome();
 });
 </script>
 </body>
