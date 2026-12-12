@@ -2,8 +2,13 @@ name: daily-digest
 
 on:
   schedule:
-    - cron: "30 2 * * *"   # roz 08:00 IST
-  workflow_dispatch:        # haath se bhi chala sakte ho
+    - cron: "30 2 * * *"      # every day at 08:00 IST
+  workflow_dispatch:
+    inputs:
+      demo:
+        description: "Test run: email a digest of the N newest indexed circulars (0 = normal run)"
+        required: false
+        default: "0"
 
 jobs:
   digest:
@@ -16,6 +21,7 @@ jobs:
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
       ALERT_TO: ${{ secrets.ALERT_TO }}
+      DEMO: ${{ github.event.inputs.demo }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,4 +52,9 @@ jobs:
           fi
 
       - name: Check new circulars and email digest
-        run: python -m app.agent.run --new --limit 10 --email
+        run: |
+          if [ -n "$DEMO" ] && [ "$DEMO" != "0" ]; then
+            python -m app.agent.run --demo "$DEMO" --email
+          else
+            python -m app.agent.run --new --limit 10 --email --heartbeat
+          fi

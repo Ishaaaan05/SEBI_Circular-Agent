@@ -30,6 +30,8 @@ def main():
     ap.add_argument("--new", action="store_true", help="download + index new circulars, then process them")
     ap.add_argument("--limit", type=int, default=10)
     ap.add_argument("--email", action="store_true", help="email the digest")
+    ap.add_argument("--heartbeat", action="store_true",
+                    help="with --email: on Mondays, send a short 'still running' note when nothing is new")
     args = ap.parse_args()
 
     if args.new:
@@ -47,6 +49,16 @@ def main():
 
     if not records:
         print("No new circulars.")
+        if args.email and args.heartbeat and date.today().weekday() == 0:   # Monday
+            from app.notify.email import send_email
+
+            latest = max((r.get("date") or "" for r in read_meta()), default="n/a")
+            send_email(
+                "SEBI digest: no new circulars this week",
+                f"The daily job ran on {date.today()} and found no new circulars.\n"
+                f"Newest indexed circular: {latest}.",
+            )
+            print("Heartbeat email sent.")
         return
 
     states = process(records)
